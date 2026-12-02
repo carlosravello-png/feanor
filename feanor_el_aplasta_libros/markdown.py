@@ -19,15 +19,22 @@ from pathlib import Path
 import pymupdf as fitz  # PyMuPDF
 
 LETRA = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ"
-# Folio mal leído en el encabezado o el pie: 1 a 4 caracteres que parecen
-# dígitos (18 → «1S», 19 → «O», 21 → «31»).
-_FOLIO = re.compile(r"^[0-9OoSlI|]{1,4}$")
 _NUMERO = re.compile(r"^\d{1,4}$")
+# Folio en el encabezado o el pie (ver `_sin_folio`). Se decide por página:
+# - en una página de texto digital, solo una línea de 1 a 4 cifras (`_NUMERO`):
+#   el texto se copia tal cual y un folio no puede salir mal leído;
+# - en una página de OCR, 1 a 4 caracteres que parecen dígitos, con al menos un
+#   dígito (18 → «1S», 21 → «31»). Sin ningún dígito la línea se conserva:
+#   «I», «II», «Solo» u «O» son texto, y un folio leído solo como letras
+#   (19 → «O») queda en el .md.
+_FOLIO_OCR = re.compile(r"^(?=\D*\d)[0-9OoSlI|]{1,4}$")
 _CORTE = re.compile(f"([{LETRA}]+)\\s?-$")          # palabra cortada al final de línea
 # Una URL, un DOI o un correo que se corta con guion al final de la línea no se
 # une: el guion puede ser parte del enlace, y en una referencia el enlace es la
 # evidencia. Se deja tal cual (el texto crudo de cada página va además al JSON).
-_ENLACE = re.compile(r"(://|www\.|doi|@|\b10\.\d{4,9}/)", re.IGNORECASE)
+# «doi» cuenta solo como palabra suelta (\bdoi\b cubre «doi:», «doi.org» y
+# «DOI 10.…»), no dentro de otra palabra: «re-» + «doing» se une.
+_ENLACE = re.compile(r"(://|www\.|\bdoi\b|@|\b10\.\d{4,9}/)", re.IGNORECASE)
 # Aviso que encabeza cada .md. Viaja con el archivo: si termina en manos de
 # otra persona o dentro de una IA, se lee antes que el texto.
 AVISO = """<!-- AVISO: texto obtenido por OCR, con errores. Sirve para leer, buscar y consultar con una IA.
@@ -86,10 +93,14 @@ def _sin_ruido(lineas: list[str]) -> list[str]:
     return salida
 
 
-def _sin_folio(lineas: list[str]) -> list[str]:
-    """Quita el folio del encabezado (dos primeras líneas) y del pie (última)."""
+def _sin_folio(lineas: list[str], digital: bool = False) -> list[str]:
+    """Quita el folio del encabezado (dos primeras líneas) y del pie (última).
+
+    `digital`: la página es de texto digital, y solo se quita una línea de
+    cifras. Si no, es OCR y vale `_FOLIO_OCR`."""
+    folio = _NUMERO if digital else _FOLIO_OCR
     quitar = {i for i in (0, 1, len(lineas) - 1)
-              if 0 <= i < len(lineas) and _FOLIO.match(lineas[i].strip())}
+              if 0 <= i < len(lineas) and folio.match(lineas[i].strip())}
     return [l for i, l in enumerate(lineas) if i not in quitar]
 
 
@@ -136,7 +147,8 @@ def _unir_guiones(lineas: list[str], documento: str | set[tuple[str, str]]) -> l
     return salida
 
 
-def limpiar(texto: str, documento: str | set[tuple[str, str]] | None = None) -> str:
+def limpiar(texto: str, documento: str | set[tuple[str, str]] | None = None,
+            digital: bool = False) -> str:
     """Limpieza del texto de una página del cuerpo, sin tocar el OCR.
 
     1. Quita la sombra del lomo leída como texto (ver `_sin_ruido`).
@@ -148,10 +160,12 @@ def limpiar(texto: str, documento: str | set[tuple[str, str]] | None = None) -> 
     `documento` es el texto de todas las páginas (o sus compuestos ya
     calculados con `compuestos_del_documento`); se usa para decidir si un
     guion pertenece a un nombre compuesto. Si no se pasa, se usa la página.
+    `digital`: la página es de texto digital (ver `_sin_folio`); por defecto,
+    OCR.
     """
     lineas = [l.rstrip() for l in texto.splitlines()]
     lineas = _sin_ruido(lineas)
-    lineas = _sin_folio(lineas)
+    lineas = _sin_folio(lineas, digital)
     lineas = _unir_guiones(lineas, documento if documento is not None else texto)
     return "\n".join(lineas)
 
@@ -271,7 +285,7 @@ def pdf_a_markdown(entrada: Path, salida: Path, resultados: list[dict] | None = 
             aviso = "página tipo índice: sin limpieza; los números se verifican en la imagen"
             avisos[i] = f"{aviso}; {avisos[i]}" if i in avisos else aviso
         elif limpieza:
-            texto = limpiar(texto, documento)
+            texto = limpiar(texto, documento, digital=bool(tipos) and tipos[i - 1] == "digital")
         if not texto:
             vacias += 1
         # Red de seguridad: si el paso 1 contó líneas de texto en la página y

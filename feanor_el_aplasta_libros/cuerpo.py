@@ -57,8 +57,11 @@ def margenes_repetidos(textos: list[str]) -> set[str]:
     return {n for n, c in cuenta.items() if c >= 2 and c > REPETIDA * len(con_texto)}
 
 
-def cuerpo(textos: list[str], ref: dict | None) -> tuple[str, dict]:
-    """`textos`: el texto crudo de cada página. Devuelve el cuerpo y su resumen."""
+def cuerpo(textos: list[str], ref: dict | None, tipos: list[str] | None = None) -> tuple[str, dict]:
+    """`textos`: el texto crudo de cada página. `tipos`: el tipo de cada página
+    (tipo_pdf.clasificar); decide cómo se quita el folio (ver
+    markdown._sin_folio). Sin `tipos`, todas se limpian como OCR.
+    Devuelve el cuerpo y su resumen."""
     textos = [unicodedata.normalize("NFKC", t) for t in textos]     # antes de todo: ligaduras → letras
     hasta = ref["pagina"] if ref else len(textos)
     repetidas = margenes_repetidos(textos)
@@ -81,7 +84,8 @@ def cuerpo(textos: list[str], ref: dict | None) -> tuple[str, dict]:
         if quedan:
             paginas.append((i, "\n".join(quedan)))
     compuestos = compuestos_del_documento("\n".join(t for _, t in paginas))
-    limpias = [(i, limpiar(t, compuestos)) for i, t in paginas]
+    limpias = [(i, limpiar(t, compuestos, digital=bool(tipos) and i <= len(tipos) and tipos[i - 1] == "digital"))
+               for i, t in paginas]
     palabras = sum(len(t.split()) for _, t in limpias)
     resumen = {"paginas": len(limpias), "palabras": palabras,
                "palabras_por_pagina": round(palabras / len(limpias), 1) if limpias else 0.0,
@@ -92,3 +96,11 @@ def cuerpo(textos: list[str], ref: dict | None) -> tuple[str, dict]:
                "corta_en_referencias": bool(ref)}
     texto = "\n\n".join(f"<!-- página {i} del visor -->\n\n{t}" for i, t in limpias)
     return texto, resumen
+
+
+def cuerpo_de_registro(registro: dict) -> tuple[str, dict]:
+    """El cuerpo de una tesis a partir de su registro (.json): texto crudo,
+    referencias y tipo de cada página. Es la única entrada a `cuerpo()` desde el
+    lote y desde --comparar-ocr, para que ninguna de las dos olvide los tipos."""
+    return cuerpo([p["texto_crudo"] for p in registro["paginas_md"]], registro.get("referencias"),
+                  [p["tipo"] for p in registro.get("paginas_pdf", [])])

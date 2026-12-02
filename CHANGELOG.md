@@ -41,6 +41,34 @@ tested with and its declared limits. A summary in English is in the
   deja el modo lote con `--auto` en los PDF con páginas que son solo imagen
   (`cli.py`, `_ruta_ocr_directo`); el README decía «solo en la ruta completa».
 
+**Qué cambió (bloque 2: limpieza del folio y de «doi»)**
+- `markdown.py`, `_sin_folio`: el folio del encabezado o el pie se quita según
+  el tipo de cada página. En una página digital, solo una línea de 1 a 4
+  cifras. En una de OCR, una línea de caracteres que parecen cifras
+  (`0-9OoSlI|`) solo si tiene al menos un dígito. Hasta la 0.6.3 la regla de
+  OCR valía en todas las páginas: borraba en el encabezado o el pie líneas
+  como «I», «II», «III», «o», «S» o «Solo», que son texto (o un folio romano).
+- El tipo de página llega a `limpiar()` desde `pdf_a_markdown` (ruta digital
+  y `--auto`) y desde `cuerpo()`. El lote con `--cuerpo` y `--comparar-ocr`
+  llaman a `cuerpo()` por una sola puerta, `cuerpo.cuerpo_de_registro()`, que
+  le pasa el tipo de cada página. En la ruta completa todas las páginas son
+  OCR. Sin tipo, `limpiar()` y `cuerpo()` usan la regla de OCR.
+- `_ENLACE`: «doi» protege un corte con guion solo como palabra suelta
+  (`\bdoi\b`: «doi:», «doi.org», «DOI»). Antes, cualquier palabra que
+  contuviera «doi» impedía unir el corte («re-» + «doing»).
+- Pruebas `test_folio_segun_tipo_de_pagina`,
+  `test_pdf_mixto_limpia_cada_pagina_segun_su_tipo`,
+  `test_lote_cuerpo_limpia_cada_pagina_segun_su_tipo` (de punta a punta, con
+  `--cuerpo`), `test_cuerpo_solo_se_llama_con_los_tipos` (ningún módulo llama
+  a `cuerpo()` saltándose los tipos) y `test_doi_solo_como_palabra_suelta`.
+  Son 50.
+
+**Qué quedó igual a propósito (bloque 2)**
+- `palabras` del lote se cuenta sobre el texto crudo, antes de limpiar: no
+  cambia.
+- Un folio que el OCR leyó solo como letras (19 → «O») ya no se quita: se
+  prefiere una línea de más a borrar texto.
+
 ## 0.6.3 · El lote se niega si el CSV no coincide con ningún PDF; Feanor en PyPI (25/11/2026)
 
 **Qué cambió**

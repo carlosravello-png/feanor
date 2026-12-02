@@ -74,7 +74,7 @@ def metricas(nativo: str, ocr: str) -> dict:
 def comparar_ocr(base: Path, filas: list[dict], n: int, paginas: int, semilla: int, idioma: str = "spa") -> dict:
     import pymupdf as fitz
 
-    from .cuerpo import cuerpo
+    from .cuerpo import cuerpo_de_registro
     from .entorno import entorno_ocr
     from .leer import ocr_paginas
 
@@ -94,7 +94,7 @@ def comparar_ocr(base: Path, filas: list[dict], n: int, paginas: int, semilla: i
         stem = Path(f["archivo"]).stem
         registro = json.loads((base / f["carpeta"] / f"{stem}.json").read_text(encoding="utf-8"))
         crudos = [p["texto_crudo"] for p in registro["paginas_md"]]
-        _, c = cuerpo(crudos, registro.get("referencias"))
+        _, c = cuerpo_de_registro(registro)
         pool = [i for i, w in zip(c["paginas_lista"], c["palabras_por_pagina_lista"]) if w >= PALABRAS_MINIMAS_CUERPO]
         tomadas = sorted(azar.sample(pool, min(paginas, len(pool))))
         if not tomadas:
