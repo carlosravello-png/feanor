@@ -18,7 +18,7 @@ Feanor turns scanned or photographed books, thesis PDFs, Word documents and Powe
 |---|---|---|
 | PDF with text (born-digital or with an earlier OCR layer) | Copies the text it already has, without OCR, and records where each page's text comes from | `.md` + `.json` |
 | Scanned PDF or photos of a book | Prepares, flattens and OCRs the pages in Spanish | `.md` + `.json` + flattened PDF and OCR'd PDF |
-| Mixed PDF (in batch mode `--auto`) | Native text where there is any, and OCR without flattening only on the image-only pages | `.md` + `.json` |
+| Mixed PDF (in batch mode `--auto`) | Native text where there is any, and OCR without flattening only on the image-only pages | `.md` + `.json` + OCR'd PDF |
 | Word (`.docx`) | Copies the text in order, with headings, lists, tables and footnotes | `.md` + `.json` |
 | PowerPoint (`.pptx`) | Copies the text of each slide and its notes; OCRs images that contain text | `.md` + `.json` |
 | A whole folder | One result per file plus a batch summary | one folder per file + `_lote.md`, `_lote.csv`, `_lote.json` |
@@ -88,7 +88,7 @@ Each file leaves its results in its own folder inside **`D:\FEANOR_salida`** (an
 | `libro.json` | The record of the run (see below). All three formats leave it: PDF, Word and PowerPoint |
 | `libro_referencias.md` | If found: the references section, as raw text |
 | `libro_plano.pdf` | Full route only: the flattened pages, as images |
-| `libro_ocr.pdf` | Full route only: the PDF with selectable text. This is the one used to check folios |
+| `libro_ocr.pdf` | Full route, and in batch mode with `--auto` for PDFs with image-only pages (only those pages are OCR'd, without flattening): the PDF with selectable text. In the full route, this is the one used to check folios |
 | `libro_informe.json` | Full route only: per page, whether it was flattened, why not, what size it came out and how much could be read before and after |
 
 ### What the `.json` contains
@@ -253,9 +253,11 @@ Feanor's code is MIT: see [LICENSE](https://github.com/carlosravello-png/feanor/
 | page-dewarp | MIT | Imported |
 | OpenCV (`opencv-python-headless`) | Apache-2.0 | Imported |
 | python-docx, python-pptx | MIT | Imported |
+| Pillow | MIT-CMU | Imported |
+| lxml | BSD-3-Clause | Imported |
 | NumPy | BSD-3-Clause (with parts under 0BSD, MIT, Zlib and CC0-1.0) | Imported |
 | msgspec, psutil | BSD-3-Clause | Imported |
 
-Sources: the metadata of each installed package, the PyMuPDF documentation, the Artifex licensing page and the Tesseract repository, consulted on 2026-11-24.
+Sources: the metadata of each installed package, the PyMuPDF documentation, the Artifex licensing page and the Tesseract repository, consulted on 2026-11-24 (Pillow and lxml, from their package metadata, on 2026-12-01).
 
 PyMuPDF is imported, so anyone who redistributes Feanor together with PyMuPDF, or offers it as a network service, must also comply with PyMuPDF's AGPL or obtain its commercial licence. This is a description, not legal advice.

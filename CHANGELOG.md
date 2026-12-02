@@ -10,6 +10,37 @@ entry lists what changed, what was deliberately left unchanged, what it was
 tested with and its declared limits. A summary in English is in the
 [README](README.md) and in [docs/VALIDATION.md](docs/VALIDATION.md).*
 
+## 0.6.4 · En curso (sin publicar)
+
+**Qué cambió (bloque 1: CI, empaquetado y licencias)**
+- `.github/workflows/tests.yml`: en Linux, una prueba saltada hace fallar el
+  CI (se cuentan las saltadas en el informe JUnit de pytest). Antes solo se
+  listaban con `-rs`, y una herramienta que faltara podía dejar el badge en
+  verde con pruebas de OCR sin correr.
+- `tests.yml`: nuevo trabajo en Windows (`windows-latest`, Python 3.13), sin
+  Tesseract ni OCRmyPDF. Corre todo lo que no los necesita; las pruebas de OCR
+  se saltan y se listan, sin hacerlo fallar.
+- `pyproject.toml`: `page-dewarp` con techo igual a la versión probada
+  (`>=0.3.4,<=0.3.4`), porque `aplanar.py` reemplaza dos funciones internas
+  suyas y un parche nuevo podría romperlo sin aviso. `Pillow` y `lxml` pasan a
+  dependencias declaradas: Feanor los importa directamente y hasta ahora
+  llegaban solo a través de python-pptx y python-docx.
+- Los dos workflows tienen `permissions: contents: read` por defecto; el
+  trabajo que sube a PyPI sigue pidiendo solo `id-token: write`.
+- `publish.yml`: la etiqueta del Release entra por `env:` y no pegada dentro
+  del script; se comprueba que coincida con la versión de `pyproject.toml` y
+  con `__version__`. Antes de subir, se instala el wheel recién construido y
+  se corren las pruebas fuera del repositorio (para que Python importe el
+  paquete instalado), con Tesseract, OCRmyPDF y Ghostscript y sin ninguna
+  prueba saltada.
+- Acciones actualizadas por el aviso de Node 20: `checkout@v7`,
+  `setup-python@v7`, `upload-artifact@v7`, `download-artifact@v8`, las cuatro
+  con `using: node24` (verificado en sus `action.yml` el 01/12/2026).
+- README y README.es: `Pillow` (MIT-CMU) y `lxml` (BSD-3-Clause) en la tabla
+  de licencias, según los metadatos de su paquete. `libro_ocr.pdf` también lo
+  deja el modo lote con `--auto` en los PDF con páginas que son solo imagen
+  (`cli.py`, `_ruta_ocr_directo`); el README decía «solo en la ruta completa».
+
 ## 0.6.3 · El lote se niega si el CSV no coincide con ningún PDF; Feanor en PyPI (25/11/2026)
 
 **Qué cambió**

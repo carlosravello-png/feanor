@@ -23,7 +23,10 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Image Recognition",
 ]
 dependencies = [
-  "page-dewarp>=0.3.4",
+  # Feanor reemplaza dos funciones internas de page-dewarp (aplanar.py), así
+  # que cualquier versión nueva, aunque sea un parche, puede romperlo sin
+  # avisar. El techo es la versión probada; se sube a mano después de probar.
+  "page-dewarp>=0.3.4,<=0.3.4",
   "pymupdf>=1.24",
   "opencv-python-headless>=4.8",
   "numpy>=1.24",
@@ -31,6 +34,11 @@ dependencies = [
   "psutil>=5.9",
   "python-pptx>=1.0",
   "python-docx>=1.1",
+  # Feanor los importa directamente (PIL en presentacion.py, lxml en
+  # documento.py); hasta ahora llegaban solo a través de python-pptx y
+  # python-docx.
+  "Pillow",
+  "lxml",
 ]
 
 [project.urls]

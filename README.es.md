@@ -18,7 +18,7 @@ Feanor pasa a Markdown libros escaneados o fotografiados, tesis en PDF, document
 |---|---|---|
 | PDF con texto (digital o con OCR previo) | Copia el texto que ya trae, sin OCR, y dice de dónde sale cada página | `.md` + `.json` |
 | PDF escaneado o fotos de un libro | Prepara, aplana y lee con OCR en español | `.md` + `.json` + PDF aplanado y PDF con OCR |
-| PDF mixto (en el modo lote `--auto`) | Texto nativo donde lo hay y OCR sin aplanar solo en las páginas que son imagen | `.md` + `.json` |
+| PDF mixto (en el modo lote `--auto`) | Texto nativo donde lo hay y OCR sin aplanar solo en las páginas que son imagen | `.md` + `.json` + PDF con OCR |
 | Word (`.docx`) | Copia el texto en orden, con títulos, listas, tablas y notas al pie | `.md` + `.json` |
 | PowerPoint (`.pptx`) | Copia el texto de cada diapositiva y sus notas; lee con OCR las imágenes con texto | `.md` + `.json` |
 | Una carpeta entera | Un resultado por archivo y un resumen del lote | una carpeta por archivo + `_lote.md`, `_lote.csv`, `_lote.json` |
@@ -88,7 +88,7 @@ Cada archivo deja sus resultados en una carpeta propia dentro de **`D:\FEANOR_sa
 | `libro.json` | El registro de la corrida (ver abajo). Lo dejan los tres formatos: PDF, Word y PowerPoint |
 | `libro_referencias.md` | Si se encontró: la sección de referencias, con el texto crudo |
 | `libro_plano.pdf` | Solo en la ruta completa: las páginas aplanadas, como imágenes |
-| `libro_ocr.pdf` | Solo en la ruta completa: el PDF con texto seleccionable. Es el que se usa para verificar folios |
+| `libro_ocr.pdf` | En la ruta completa, y en el modo lote con `--auto` en los PDF con páginas que son solo imagen (solo esas páginas pasan por OCR, sin aplanar): el PDF con texto seleccionable. En la ruta completa es el que se usa para verificar folios |
 | `libro_informe.json` | Solo en la ruta completa: por página, si se aplanó, por qué no, de qué tamaño salía y cuánto se leía antes y después |
 
 ### Qué lleva el `.json`
@@ -253,9 +253,11 @@ El código de Feanor es MIT: ver [LICENSE](https://github.com/carlosravello-png/
 | page-dewarp | MIT | Se importa |
 | OpenCV (`opencv-python-headless`) | Apache-2.0 | Se importa |
 | python-docx, python-pptx | MIT | Se importan |
+| Pillow | MIT-CMU | Se importa |
+| lxml | BSD-3-Clause | Se importa |
 | NumPy | BSD-3-Clause (con partes en 0BSD, MIT, Zlib y CC0-1.0) | Se importa |
 | msgspec, psutil | BSD-3-Clause | Se importan |
 
-Fuentes: los metadatos de cada paquete instalado, la documentación de PyMuPDF, la página de licencias de Artifex y el repositorio de Tesseract, consultados el 24/11/2026.
+Fuentes: los metadatos de cada paquete instalado, la documentación de PyMuPDF, la página de licencias de Artifex y el repositorio de Tesseract, consultados el 24/11/2026 (Pillow y lxml, en los metadatos de su paquete, el 01/12/2026).
 
 PyMuPDF se importa, así que quien redistribuya Feanor junto con PyMuPDF, o lo ofrezca como servicio en red, tiene que cumplir también la AGPL de PyMuPDF o conseguir su licencia comercial. Esto es una descripción, no asesoría legal.
