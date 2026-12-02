@@ -53,6 +53,44 @@ def test_limpiar_quita_ruido_y_folio():
     assert s.split("\n") == ["INTRODUCCIÓN", LARGA1, LARGA2]
 
 
+def test_folio_segun_tipo_de_pagina():
+    """0.6.4 (A1): el folio se quita según el tipo de cada página. En una página
+    digital solo se quita una línea de cifras; en una de OCR, las confusiones de
+    letras («1S») valen solo si la línea tiene al menos un dígito. Hasta la
+    0.6.3, la regla de OCR valía en todas las páginas y borraba «I», «II» o
+    «Solo» en el encabezado o el pie."""
+    from feanor_el_aplasta_libros.markdown import limpiar
+    pagina = "\n".join(["1S", "II", LARGA1, "Solo"])
+    assert limpiar(pagina, digital=True).split("\n") == ["1S", "II", LARGA1, "Solo"]
+    assert limpiar(pagina).split("\n") == ["II", LARGA1, "Solo"]
+    for linea in ("I", "O", "Solo", "Ill"):
+        assert limpiar("\n".join([linea, LARGA1, LARGA2])).split("\n")[0] == linea
+    for digital in (True, False):
+        assert limpiar("\n".join(["12", LARGA1, "137"]), digital=digital).split("\n") == [LARGA1]
+
+
+def test_pdf_mixto_limpia_cada_pagina_segun_su_tipo(tmp_path):
+    """0.6.4 (A1): en un PDF con páginas digitales y de OCR, el .md y el cuerpo
+    aplican a cada página su propia regla de folio."""
+    from feanor_el_aplasta_libros.cuerpo import cuerpo
+    pdf = tmp_path / "mixto.pdf"
+    doc = fitz.open()
+    for _ in range(2):
+        doc.new_page().insert_text((50, 72), "\n".join(["1S", "I", LARGA1, LARGA2, "Solo"]), fontsize=9)
+    doc.save(pdf)
+    crudos = [p.get_text("text") for p in fitz.open(pdf)]
+    tipos = ["digital", "ocr_previo"]
+    md = tmp_path / "mixto.md"
+    pdf_a_markdown(pdf, md, tipos=tipos)
+    p1, p2 = md.read_text(encoding="utf-8").split("<!-- página 2 del visor -->")
+    p1 = p1.split("<!-- página 1 del visor -->")[1]
+    c1, c2 = cuerpo(crudos, None, tipos)[0].split("<!-- página 2 del visor -->")
+    for digital, ocr in ((p1, p2), (c1, c2)):
+        assert "\n1S\n" in digital and "1S" not in ocr
+        for linea in ("\nI\n", "\nSolo\n"):
+            assert linea in digital + "\n" and linea in ocr + "\n"
+
+
 def test_indice_que_termina_en_numero_no_pierde_datos(tmp_path):
     """Auditoría 14/11/2026: el folio borraba el último número de un índice."""
     from feanor_el_aplasta_libros.markdown import es_indice
@@ -499,6 +537,16 @@ def test_enlace_cortado_con_guion_no_se_une():
     assert "anteriormente" in t
 
 
+def test_doi_solo_como_palabra_suelta():
+    """0.6.4 (A2): «doi» protege un corte con guion solo como palabra suelta
+    («doi:», «doi.org», «DOI»), no dentro de otra palabra. Hasta la 0.6.3,
+    «re-» + «doing» no se unía."""
+    from feanor_el_aplasta_libros.markdown import limpiar
+    assert "were redoing\nthe analysis" in limpiar("the authors were re-\ndoing the analysis")
+    t = limpiar("Disponible en doi:abc-\ndef y en doi.org/xyz-\nwvu")
+    assert "doi:abc-\ndef" in t and "doi.org/xyz-\nwvu" in t
+
+
 def test_salida_en_su_carpeta_con_json(tmp_path):
     """PDF, PowerPoint y Word dejan su .md y su .json en una carpeta propia. El
     mismo archivo reemplaza su carpeta; otro con el mismo nombre va a _2."""
@@ -732,6 +780,48 @@ def test_lote_marca_texto_sobre_foto(tmp_path):
     fila = next(csv.DictReader(open(tmp_path / "s" / "t" / "_lote.csv", encoding="utf-8-sig")))
     assert fila["clase"] == "digital" and fila["paginas_texto_sobre_foto"] == "3"
     assert "sobre una foto" in fila["revisar"] and "pocas palabras por página" in fila["revisar"]
+
+
+def test_lote_cuerpo_limpia_cada_pagina_segun_su_tipo(tmp_path):
+    """0.6.4 (A1), de punta a punta: el lote con --cuerpo pasa a cuerpo() el
+    tipo de cada página. En una tesis con una página digital y otra de OCR
+    previo, «1S» queda en la digital y sale de la de OCR."""
+    from feanor_el_aplasta_libros.cli import main
+    foto = cv2.imencode(".png", np.full((800, 600, 3), 200, np.uint8))[1].tobytes()
+    lineas = "\n".join(["1S", "I", LARGA1, LARGA2, "Solo"])
+    carpeta = tmp_path / "t"
+    carpeta.mkdir()
+    doc = fitz.open()
+    doc.new_page(width=600, height=800).insert_text((50, 100), lineas, fontsize=9)
+    p = doc.new_page(width=600, height=800)
+    p.insert_image(p.rect, stream=foto)
+    p.insert_text((50, 100), lineas, fontsize=9, render_mode=3)          # invisible, como un OCR
+    doc.save(carpeta / "mixta.pdf")
+    main([str(carpeta), "--salida", str(tmp_path / "s"), "--cuerpo"])
+    texto = (tmp_path / "s" / "t" / "mixta" / "mixta_cuerpo.md").read_text(encoding="utf-8")
+    digital, ocr = texto.split("<!-- página 2 del visor -->")
+    assert "\n1S\n" in digital and "1S" not in ocr
+    assert "Solo" in digital and "Solo" in ocr
+
+
+def test_cuerpo_solo_se_llama_con_los_tipos():
+    """0.6.4 (A1): fuera de cuerpo.py, nadie llama a cuerpo() directamente; el
+    lote y --comparar-ocr pasan por cuerpo_de_registro(), que le da el tipo de
+    cada página. Una llamada nueva que se salte los tipos rompe esta prueba."""
+    import ast
+    import feanor_el_aplasta_libros as paquete
+    from pathlib import Path
+    llamadas = []
+    for modulo in Path(paquete.__file__).parent.glob("*.py"):
+        if modulo.name == "cuerpo.py":
+            continue
+        for nodo in ast.walk(ast.parse(modulo.read_text(encoding="utf-8"))):
+            if isinstance(nodo, ast.Call):
+                f = nodo.func
+                nombre = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+                if nombre in ("cuerpo", "cuerpo_de_registro"):
+                    llamadas.append((modulo.name, nombre))
+    assert sorted(llamadas) == [("comparacion.py", "cuerpo_de_registro"), ("lote.py", "cuerpo_de_registro")]
 
 
 def test_distancia_y_tasa_de_error_por_palabra():

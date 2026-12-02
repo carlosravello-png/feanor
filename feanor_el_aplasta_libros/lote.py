@@ -359,9 +359,8 @@ def procesar_carpeta(carpeta: Path, salida: Path | None, idioma: str = "spa",
                 continue
             registro["palabras"] = sum(len(p["texto_crudo"].split()) for p in registro["paginas_md"])
             if con_cuerpo:
-                from .cuerpo import cuerpo
-                texto, resumen_cuerpo = cuerpo([p["texto_crudo"] for p in registro["paginas_md"]],
-                                               registro.get("referencias"))
+                from .cuerpo import cuerpo_de_registro
+                texto, resumen_cuerpo = cuerpo_de_registro(registro)
                 (destino_arch / f"{arch.stem}_cuerpo.md").write_text(
                     f"<!-- Cuerpo de {arch.name} para el análisis léxico: sin referencias ni anexos, sin páginas de "
                     f"índice, sin encabezados ni pies repetidos ({resumen_cuerpo['lineas_de_margen_quitadas']} líneas "
